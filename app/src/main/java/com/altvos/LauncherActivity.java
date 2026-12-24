@@ -5,7 +5,6 @@ import android.app.NativeActivity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
-import android.provider.ContactsContract;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.text.format.DateFormat;
@@ -26,17 +25,9 @@ import java.util.Map;
 public final class LauncherActivity extends NativeActivity {
 
 
-    private SetupAssistant setup;
+    // Lite build: no onboarding wizard. Rust setup() is stubbed closed.
+    public int setupAction(int command) { return -1; }
 
-    public int setupAction(int command) {
-        if (command >= 0) {
-            setup.state = SetupFlow.WAITING;
-            runOnUiThread(() -> setup.action(command));
-        }
-        return setup.state;
-    }
-
-    final UpdateCenter updates = new UpdateCenter(this);
     Wallpapers walls;
     public int wallpaperFrame(int current, int w, int h, int art, int soft) {
         return walls.frame(current, w, h, art, soft);
@@ -63,15 +54,12 @@ public final class LauncherActivity extends NativeActivity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request == SetupAssistant.REQUEST) setup.result();
         if (request == QuickControls.WIFI_PERMISSION) quick.afterPermission();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == Wallpapers.PICK && result == RESULT_OK && data != null) walls.result(data);
-        if (request == SetupAssistant.REQUEST) setup.result();
-        updates.result(request, result);
         if (request == QuickControls.ADD) quick.result(result, data);
     }
     public boolean settingsApply(String action, int direction) { return action.startsWith("q:") ? quick.apply(action.substring(2)) : settings().apply(action, direction); }
@@ -87,7 +75,7 @@ public final class LauncherActivity extends NativeActivity {
 
         AppEntry() {
             packageName = "com.altvos.settings";
-            title = "Настройки";
+            title = "Cài đặt";
             activityName = category = "";
             info = null;
             revision = 0;
@@ -202,7 +190,6 @@ public final class LauncherActivity extends NativeActivity {
     @Override protected void onCreate(android.os.Bundle state) {
         // The launcher canvas has no editor. Text entry uses separate dialog windows.
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-        setup = new SetupAssistant(this);
         walls = new Wallpapers(this);
         super.onCreate(state);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
@@ -216,16 +203,16 @@ public final class LauncherActivity extends NativeActivity {
     }
 
     public String dateText() {
-        return new java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault()).format(new Date());
+        return new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("vi", "VN")).format(new Date());
     }
 
     public String connection() {
         ConnectivityManager manager = getSystemService(ConnectivityManager.class);
         NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
-        if (caps == null) return "Нет сети";
+        if (caps == null) return "Không có mạng";
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
         String ssid = network();
-        return ssid.isEmpty() ? "В сети" : ssid;
+        return ssid.isEmpty() ? "Đã kết nối" : ssid;
     }
 
     public boolean hasParentalControls() {
@@ -237,15 +224,9 @@ public final class LauncherActivity extends NativeActivity {
             switch (index) {
                 case 2: return settings().apply(DeviceSettings.W2 ? Settings.ACTION_SYNC_SETTINGS : "android.settings.USER_SETTINGS", 0);
                 case 3:
-                    if (!PowerMenuService.showMenu()) {
-                        runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
-                                .setTitle("Меню питания")
-                                .setMessage("Для системного меню включите «altvOS · Меню питания» в специальных возможностях Android. Также можно воспользоваться кнопкой питания на пульте.")
-                                .setNegativeButton("Отмена", null)
-                                .setPositiveButton("Открыть настройки", (dialog, button) ->
-                                        settings().apply(Settings.ACTION_ACCESSIBILITY_SETTINGS, 0))
-                                .show());
-                    }
+                    // Lite build: no Accessibility power service on Sony.
+                    runOnUiThread(() -> android.widget.Toast.makeText(this,
+                            "Dùng nút nguồn trên remote để tắt TV", android.widget.Toast.LENGTH_SHORT).show());
                     return true;
                 case 4: return settings().apply(Settings.ACTION_WIFI_SETTINGS, 0);
                 case 5: return settings().apply("android.settings.ZEN_MODE_SETTINGS", 0);
@@ -267,25 +248,10 @@ public final class LauncherActivity extends NativeActivity {
         } catch (RuntimeException unavailable) { return false; }
     }
 
-    // Only the local "Me" photo, and only after explicit opt-in.
-    public int[] profilePhoto() {
-        if (!getPreferences(MODE_PRIVATE).getBoolean("photo", false)
-                || checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
-            return null;
-        try (java.io.InputStream stream = ContactsContract.Contacts.openContactPhotoInputStream(
-                getContentResolver(), ContactsContract.Profile.CONTENT_URI)) {
-            if (stream == null) return null;
-            Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(stream);
-            if (bitmap == null) return null;
-            int[] pixels = new int[96 * 96];
-            Bitmap.createScaledBitmap(bitmap, 96, 96, true).getPixels(pixels, 0, 96, 0, 0, 96, 96);
-            return pixels;
-        } catch (java.io.IOException | RuntimeException unavailable) { return null; }
-    }
+    // Lite build: no contacts avatar. The UI draws its placeholder.
+    public int[] profilePhoto() { return null; }
 
-    public void requestPhoto() {
-        runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, 71));
-    }
+    public void requestPhoto() { }
 
     public String order() {
         return getPreferences(MODE_PRIVATE).getString("order", "");
@@ -296,65 +262,30 @@ public final class LauncherActivity extends NativeActivity {
     }
 
     private final Shelf shelf = new Shelf();
-
-    static final String TV_LISTINGS = "android.permission.READ_TV_LISTINGS";
-    private static final int REQUEST_LISTINGS = 42;
-
-    // Called by the native event loop. Only show a prompt after an explicit Up press.
-    public void prepareShelf(String packages) {
-        if (checkSelfPermission(TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
-            shelf.prepare(this, packages);
-    }
-
-    public synchronized boolean requestShelf(String pkg, long epoch, boolean haveModel, boolean force) {
-        shelfEpoch = epoch;
-        boolean allowed = checkSelfPermission(TV_LISTINGS) == PackageManager.PERMISSION_GRANTED;
-        shelf.request(getContentResolver(), allowed ? pkg : "", haveModel, force);
-        return !allowed && !pkg.isEmpty()
-                && !getPreferences(MODE_PRIVATE).getBoolean("listingsAsked", false);
-    }
-
-    public void enableShelf() {
-        runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            getPreferences(MODE_PRIVATE).edit().putBoolean("listingsAsked", true).apply();
-            requestPermissions(new String[]{TV_LISTINGS}, REQUEST_LISTINGS);
-        });
-    }
-
     private long shelfEpoch;
 
-    // An obsolete image job must never consume the next selection's pixel buffers.
+    // Lite build: Top Shelf removed. Stubs keep the Rust JNI surface.
+    public void prepareShelf(String packages) { }
+    public synchronized boolean requestShelf(String pkg, long epoch, boolean haveModel, boolean force) {
+        shelfEpoch = epoch;
+        return false;
+    }
+    public void enableShelf() { }
     public synchronized Shelf.Card[] shelfCards(long epoch) {
-        if (epoch != shelfEpoch) return null;
-        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) return new Shelf.Card[0];
-        return shelf.cards();
+        return epoch == shelfEpoch ? shelf.cards() : null;
     }
-
-    public boolean openCard(String pkg, String link) {
-        try {
-            Intent intent = Shelf.cardIntent(link, pkg);
-            if (intent == null) return false;
-            startActivity(intent);
-            return true;
-        } catch (Exception unavailable) { return false; }
-    }
-
-    private final Preview preview = new Preview(this);
+    public boolean openCard(String pkg, String link) { return false; }
     public int previewFrame(int id, String path, boolean sound, boolean hold, float[] transform) {
-        return preview.frame(id,path,sound,hold,transform);
+        return -1;
     }
-    public void stopPreview() { preview.stop(); }
-    @Override protected void onPause() { walls.pause(true); updates.pause(); preview.pause(true); super.onPause(); }
+    public void stopPreview() { }
+    @Override protected void onPause() { walls.pause(true); super.onPause(); }
     @Override protected void onResume() {
         walls.pause(false);
         super.onResume();
-        preview.pause(false);
-        if (setup.state == SetupFlow.CLOSED) updates.resume();
     }
 
     @Override protected void onStop() {
-        shelf.background();
         super.onStop();
     }
 
@@ -365,8 +296,6 @@ public final class LauncherActivity extends NativeActivity {
 
     @Override protected void onDestroy() {
         walls.close();
-        updates.destroy();
-        preview.destroy();
         unregisterReceiver(sleepReceiver);
         shelf.close();
         super.onDestroy();

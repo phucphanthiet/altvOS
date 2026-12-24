@@ -33,7 +33,8 @@ final class Wallpapers {
     }
 
     boolean enabled() { return prefs.getBoolean("wall", false); }
-    boolean local() { return prefs.getBoolean("local", false); }
+    // Lite build: local photos only, static (no Wallhaven, no rotation).
+    boolean local() { return true; }
     int value(String key) { return prefs.getInt(key, 0); }
 
     private void message(String text) {
@@ -49,7 +50,7 @@ final class Wallpapers {
             try { host.startActivityForResult(intent, PICK); }
             catch (ActivityNotFoundException missing) {
                 try { host.startActivityForResult(intent.setAction(Intent.ACTION_GET_CONTENT), PICK); }
-                catch (ActivityNotFoundException ignored) { message("Установите файловый менеджер для выбора фото"); }
+                catch (ActivityNotFoundException ignored) { message("Cài ứng dụng quản lý file để chọn ảnh"); }
             }
         });
     }
@@ -60,26 +61,11 @@ final class Wallpapers {
         switch (key) {
             case "pick": pick(); return true;
             case "enabled": edit.putBoolean("wall", !enabled()); break;
-            case "source":
-                if (!local() && value("count") == 0) { pick(); return true; }
-                edit.putBoolean("local", !local()).putBoolean("wall", true);
-                break;
-            case "category":
-                edit.putInt(key, Math.floorMod(value(key) + step, WallpaperPolicy.CATEGORIES.length))
-                        .putBoolean("wall", true);
-                break;
-            case "interval":
-                edit.putInt(key, Math.floorMod(value(key) + step, WallpaperPolicy.PERIODS.length))
-                        .putLong("since", System.currentTimeMillis()).apply();
-                return true;
-            case "dim":
-                edit.putInt(key, Math.floorMod(value(key) + step, 6)).apply();
-                return true;
-            case "next": edit.putBoolean("wall", true); break;
+            case "source": case "category": case "interval": case "next": return false;
             default: return false;
         }
         edit.apply();
-        invalidate(key.equals("next") || key.equals("category"));
+        invalidate(false);
         return true;
     }
 
@@ -125,15 +111,15 @@ final class Wallpapers {
             synchronized (this) {
                 importing = false;
                 if (closed) return;
-                if (count == 0) { message("Не удалось открыть выбранные изображения"); return; }
+                if (count == 0) { message("Không mở được ảnh đã chọn"); return; }
                 prefs.edit().putLong("album", System.currentTimeMillis()).putInt("bank", bank).putInt("count", count).putInt("index", 0)
-                        .putBoolean("local", true).putBoolean("wall", true)
+                        .putBoolean("wall", true)
                         .putLong("since", System.currentTimeMillis()).apply();
                 invalidate(false);
                 changed.set(true);
             }
             for (int i = 0; i < MAX_FILES; i++) photo(1 - bank, i).delete();
-            message("Добавлено обоев: " + count);
+            message("Đã thêm ảnh nền: " + count);
         });
     }
 
@@ -193,30 +179,18 @@ final class Wallpapers {
     }
 
     private void load(int token, int w, boolean next, boolean fallback, boolean basic) {
-        File cache = new File(host.getCacheDir(), "wallhaven-current");
-        File temp = new File(host.getCacheDir(), "wallhaven-part");
         Bitmap image = null;
         boolean failed = false;
-        int category = value("category"), index = value("index");
-        boolean own = local();
+        int index = value("index");
+        boolean own = true;
         String path = null;
         try {
-            if (own) {
-                index = (index + (next ? 1 : 0)) % value("count");
-                image = decode(Uri.fromFile(photo(value("bank"), index)), w);
-            } else if (!next && cache.exists() && category == value("cachedCategory")) {
-                image = decode(Uri.fromFile(cache), w);
-            } else {
-                path = Wallhaven.fetch(temp, category, w, prefs.getString("lastWall", ""));
-                image = decode(Uri.fromFile(temp), w);
-            }
+            if (value("count") <= 0) throw new IOException("No local wallpaper");
+            index = Math.floorMod(index, value("count"));
+            image = decode(Uri.fromFile(photo(value("bank"), index)), w);
         } catch (Exception | OutOfMemoryError error) {
             android.util.Log.w("altvOS", "Wallpaper load failed", error);
             failed = true;
-            if (!own && fallback && cache.exists()) {
-                try { image = decode(Uri.fromFile(cache), w); }
-                catch (Exception | OutOfMemoryError ignored) { cache.delete(); }
-            }
         }
         // GLES 2 borrows the opaque 565 texture directly. Only the GLES 3
         // glass shader needs a second, reduced image.
@@ -237,7 +211,7 @@ final class Wallpapers {
         }
         File prepared = null;
         if (!failed && !paused) {
-            String key = frameKey(own, index, category, path != null ? path : prefs.getString("lastWall", ""));
+            String key = frameKey(own, index, 0, "");
             prepared = frameCache.prepare(image, blur, key);
         }
         synchronized (this) {
@@ -249,17 +223,11 @@ final class Wallpapers {
             } else {
                 if (failed) {
                     retry = System.currentTimeMillis() + 300000;
-                    advance = true;
-                    message(own ? "Фото недоступно" : "Не удалось загрузить обои Wallhaven");
+                    advance = false;
+                    message("Không mở được ảnh nền");
                 } else {
-                    SharedPreferences.Editor edit = prefs.edit();
-                    if (own) edit.putInt("index", index);
-                    else if (path != null && temp.renameTo(cache))
-                        edit.putString("lastWall", path).putInt("cachedCategory", category);
-                    else if (path != null) edit.putString("lastWall", path).remove("cachedCategory");
+                    prefs.edit().putInt("index", index).apply();
                     frameCache.publish(prepared);
-                    if (next || path != null) edit.putLong("since", System.currentTimeMillis());
-                    edit.apply();
                     advance = false;
                     retry = 0;
                 }
@@ -267,13 +235,9 @@ final class Wallpapers {
                 softReady = blur;
             }
         }
-        temp.delete();
     }
 
-    private boolean due(long now) {
-        return (!local() || value("count") > 1)
-                && WallpaperPolicy.due(value("interval"), now - prefs.getLong("since", 0));
-    }
+    private boolean due(long now) { return false; } // static wallpaper
 
     synchronized boolean needsFrame() {
         long now = System.currentTimeMillis();
@@ -312,14 +276,13 @@ final class Wallpapers {
         }
         // The previous frame stays visible while a due rotation loads. Never
         // invalidate an in-flight worker by advancing its generation here.
-        if (current < 0 && frameCache.restore(frameKey(local(), value("index"),
-                value("category"), prefs.getString("lastWall", "")), target, art, soft)) {
+        if (current < 0 && frameCache.restore(frameKey(true, value("index"), 0, ""), target, art, soft)) {
             if (revision <= 0) revision = generation;
             return revision;
         }
         if (loading) return -1;
         long now = System.currentTimeMillis();
-        if (now < retry && (current > 0 || !new File(host.getCacheDir(), "wallhaven-current").exists() || local())) return 0;
+        if (now < retry && current > 0) return 0;
         boolean next = now >= retry && (advance || due(now));
         if (current == revision && !next) return current;
         loading = true;

@@ -498,12 +498,8 @@ struct Glass {
 }
 
 fn program(gl: &Context, fragment: &str) -> Result<glow::Program, String> {
-    // Expand once at program creation. No extra texture, pass or per-frame work.
-    let fragment = fragment.replace(
-        r#"#include "liquid-glass.glsl""#,
-        include_str!("../../ui/liquid-glass.glsl"),
-    );
-    link_program(gl, include_str!("../../ui/glass.vert"), &fragment)
+    // Lite build: flat shaders only, no liquid-glass include expansion.
+    link_program(gl, include_str!("../../ui/glass.vert"), fragment)
 }
 
 fn link_program(gl: &Context, vertex: &str, fragment: &str) -> Result<glow::Program, String> {
@@ -777,7 +773,7 @@ impl Glass {
             ui.set_loading_wall(false);
         }
         if !custom && scene.tint_art[3] > 0. && self.art.is_none() {
-            let art = texture(gl, 1920, 1080, Some(super::WALLPAPER))?;
+            let art = texture(gl, 480, 270, Some(super::WALLPAPER))?;
             let soft = upload(gl, ui.get_soft_artwork())
                 .inspect_err(|_| unsafe { gl.delete_texture(art) })?;
             self.art = Some([art, soft]);

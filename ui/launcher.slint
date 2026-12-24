@@ -1,4 +1,3 @@
-import {SetupScreen} from "setup.slint";
 import {Preferences, SettingRow, SettingsPage} from "settings.slint";
 export {SettingRow, Lens}
 import {AppMenu} from "app-menu.slint";
@@ -132,17 +131,17 @@ export component Launcher inherits Window {
     in property <int> column;
     in property <bool> youtube;
     in property <bool> gear;
-    in property <bool> enable-shelf:true;
+    in property <bool> enable-shelf:false;
     in property <image> basic-wall;
     in property <bool> custom-wall:false;
     in property <float> wall-dim;
     in property <bool> loading-wall;
     in-out property <bool> check-wall:true;
     Timer { running:root.active && root.loading-wall; interval:300ms; triggered()=>{root.check-wall=true;root.frame();} }
-    in property <bool> enable-glass:true;
+    in property <bool> enable-glass:false;
     in property <bool> enable-zoom:true;
     in property <bool> enable-clock:true;
-    in property <bool> enable-youtube:true;
+    in property <bool> enable-youtube:false;
     in property <string> settings-title;
     in property <string> section;
     in property <[SettingRow]> settings-rows;
@@ -409,7 +408,7 @@ export component Launcher inherits Window {
     property <length> grid-top: focused-row == 0 ? self.height - 256 * design-pixel
         : (100 - 260 * max(0, focused-row - 2)) * design-pixel;
     animate grid-top, pitch { duration: 270ms; easing: ease-out; }
-    property <length> text-unit: unit;
+    property <length> text-unit: unit * 1.15; // Lite: larger text for Sony viewing distance
 
     in property <int> setup-page: -1;
     in property <string> setup-title;
@@ -605,7 +604,7 @@ export component Launcher inherits Window {
         horizontal-alignment:center;
     }
     if root.offer-listings && root.shelf-visible && !root.profile-focused && !root.moving && !root.modal && root.panel<0: Text {
-        text:"Нажмите вверх, чтобы включить рекомендации";
+        text:"Bấm lên để bật gợi ý";
         horizontal-alignment:center;
         width:root.width;
         y:root.unit*5.87;
@@ -623,7 +622,7 @@ export component Launcher inherits Window {
             commands:"M1 10 L10 1 L19 10"; stroke:white;stroke-width:root.unit*0.035;
         }
         hint := Text {
-            text:root.continues>0 ? "Продолжить просмотр" : "Рекомендации";
+            text:root.continues>0 ? "Xem tiếp" : "Gợi ý";
             x:root.unit*0.58;y:0px;height:parent.height;vertical-alignment:center;
             color:#fffd;font-size:root.unit*0.265;
         }
@@ -639,12 +638,12 @@ export component Launcher inherits Window {
             width:root.width; height:root.unit*5.1;
             Text {
                 x:0px; y:0px;
-                text:root.watching ? "Продолжить просмотр" : root.stories[root.current-story].section!="" ? root.stories[root.current-story].section : "Рекомендации";
+                text:root.watching ? "Xem tiếp" : root.stories[root.current-story].section!="" ? root.stories[root.current-story].section : "Gợi ý";
                 width:root.unit*9.1;overflow:elide;
                 color:#fffb; font-weight:600; font-size:root.unit*0.39;
             }
             if root.continues>0 && root.continues<root.stories.length && root.card>=0: Text {
-                text: root.watching ? "Далее — рекомендации" : "Назад к просмотру";
+                text: root.watching ? "Tiếp — gợi ý" : "Quay lại xem";
                 x:root.unit*9.3; width:root.unit*4.85; y:root.unit*0.08;
                 horizontal-alignment:right; font-size:root.unit*0.27; color:#fffa;
             }
@@ -674,7 +673,7 @@ export component Launcher inherits Window {
                     if item.continuation || item.detail!="": Rectangle {
                         background:@linear-gradient(180deg, transparent 53%, #000b);
                         Text {
-                            text:item.continuation ? "Продолжить" : item.detail;
+                            text:item.continuation ? "Tiếp tục" : item.detail;
                             x:root.unit*0.31; y:parent.height - root.unit*(item.progress>=0 ? 0.72 : 0.49);
                             color:white; font-size:root.unit*0.25;
                         }
@@ -769,7 +768,7 @@ export component Launcher inherits Window {
     if root.applications.length == 0: Text {
         y: root.grid-top;
         height: root.tile-height;
-        text: root.hidden-names.length>0 ? "Все приложения скрыты. Нажмите OK, чтобы открыть центр управления" : "Нет приложений для запуска";
+        text: root.hidden-names.length>0 ? "Tất cả ứng dụng đã bị ẩn. Bấm OK để mở Trung tâm điều khiển" : "Không có ứng dụng để mở";
         color: white;
         font-size: root.text-unit * 0.30;
         horizontal-alignment: center;
@@ -784,7 +783,7 @@ export component Launcher inherits Window {
         Text {text:root.stories[root.trailer].title;
             x:root.unit*0.8;y:root.unit*6.35;width:root.unit*14;
             font-size:root.unit*0.52;font-weight:600;color:white;overflow:elide;}
-        for label[i] in [root.paused ? "Воспроизвести" : "Пауза","Подробнее"]: Rectangle {
+        for label[i] in [root.paused ? "Phát" : "Tạm dừng","Chi tiết"]: Rectangle {
             x:root.unit*(0.8 + i*2.65); y:root.unit*7.35;
             width:root.unit*2.48;height:root.unit*0.68;border-radius:self.height/2;
             property <bool> selected:root.details==(i==1);
@@ -827,7 +826,7 @@ export component Launcher inherits Window {
     property <float> slide: panel>=0 ? 1 : 0;
     animate slide {duration:230ms;easing:ease-out;}
     if root.quick>=0: Rectangle {
-        property <[string]> titles:["","","Профиль","Питание","Wi-Fi","Не беспокоить","Аудио","Таймер сна","Пульты и геймпады","Доступность",root.optics-ready ? "HDMI" : "Защита и ограничения","Поиск"];
+        property <[string]> titles:["","","Hồ sơ","Nguồn","Wi-Fi","Không làm phiền","Âm thanh","Hẹn giờ ngủ","Remote và tay cầm","Trợ năng",root.optics-ready ? "HDMI" : "Bảo vệ và giới hạn","Tìm kiếm"];
         background:root.optics-ready ? transparent : @linear-gradient(90deg, #0002, #0009);
         TouchArea {clicked=>{root.quick=-1;root.dismiss();}}
         if root.panel-ready: Image {
@@ -851,12 +850,12 @@ export component Launcher inherits Window {
             Text {text:root.quick-rows[parent.idx].label; x:root.unit*0.20;
                 width:parent.width - root.unit*0.4 - val.width - parent.icon-space;
                 height:parent.height;vertical-alignment:center;overflow:elide;
-                font-size:root.unit*0.202;font-weight:500;color:parent.ink;}
+                font-size:root.unit*0.22;font-weight:500;color:parent.ink;}
             val:=Text {text:root.quick-rows[parent.idx].value;
                 width:min(root.unit*1.77,self.preferred-width + root.unit*0.08);
                 x:parent.width - self.width - root.unit*0.2 - parent.icon-space; horizontal-alignment:right;
                 height:parent.height;vertical-alignment:center;overflow:elide;
-                font-size:root.unit*0.18;color:parent.ink;opacity:0.8;}
+                font-size:root.unit*0.195;color:parent.ink;opacity:0.8;}
             if self.signal==-1: Path {
                 x:parent.width - root.unit*0.42;y:(parent.height - self.height)/2;
                 width:root.unit*0.22;height:self.width;viewbox-width:24;viewbox-height:24;
@@ -917,8 +916,8 @@ export component Launcher inherits Window {
         width:root.width;height:root.height;
         u:root.unit;tint:root.tint;
         restoring:root.hidden-index>=0;
-        heading:self.restoring ? "Скрытые приложения" : root.applications[root.hero].title;
-        entries:self.restoring ? root.hidden-names : ["Переместить","Скрыть"];
+        heading:self.restoring ? "Ứng dụng đã ẩn" : root.applications[root.hero].title;
+        entries:self.restoring ? root.hidden-names : ["Di chuyển","Ẩn"];
         selected:self.restoring ? root.hidden-index : root.action-index;
         choose(i)=>{root.choose-option(i);}
         close()=>{root.close-menus();}
@@ -998,10 +997,4 @@ export component Launcher inherits Window {
         TouchArea { }
     }
 
-    if root.setup-opacity>0: SetupScreen {
-        width:root.width; height:root.height; opacity:root.setup-opacity;
-        page:root.setup-page; title:root.setup-title; body:root.setup-body;
-        primary:root.setup-button; icon:root.setup-icon; secondary:root.setup-secondary;
-        declined:root.setup-declined; active:root.active;
-    }
 }

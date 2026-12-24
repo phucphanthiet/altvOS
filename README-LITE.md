@@ -1,0 +1,17 @@
+# altvOS Lite (Sony)
+
+Bản rút gọn cho Sony KD-55X8500G (Android 10, armeabi-v7a), fork từ
+[glukhsergey/altvOS](https://github.com/glukhsergey/altvOS) @2edf5fa,
+giữ nguyên giấy phép GPL-3.0 và attribution upstream.
+
+Giữ: dock, lưới app, sắp xếp/ẩn app, focus remote, Control Center đầy đủ
+(Wi-Fi, Bluetooth, DND, âm thanh, hẹn giờ, HDMI), hình nền ảnh local tĩnh
++ làm tối, đồng hồ, giao diện tiếng Việt, chữ lớn hơn.
+
+Cắt: liquid glass/blur realtime (panel mờ phẳng), Wallhaven + xoay nền mạng,
+tự update, Accessibility menu nguồn, Top Shelf/Watch Next, onboarding +
+ảnh nhúng lớn, avatar danh bạ. Quyền INTERNET / cài APK / danh bạ /
+TV listings đã bỏ; quyền phục vụ Control Center được giữ.
+
+Build: GitHub Actions workflow `build.yml`, debug, chỉ armeabi-v7a.
+Cài song song launcher hiện tại; không gỡ/disable launcher gốc của Sony.

@@ -82,39 +82,18 @@ fn main() {
         });
         std::fs::write(out.join(format!("{name}-edge.a8")), edge.as_raw()).unwrap();
     }
-    // Pack the full scene as directly addressable, file-backed pixels.
-    println!("cargo:rerun-if-changed=ui/youtube-reference.png");
-    let source = image::open("ui/youtube-reference.png")
-        .unwrap()
-        .into_rgba8();
-    // Sample the supplied 2880-wide artwork above the Dock. Extend the green
-    // corner behind our own live clock and let the colours fall off below it.
-    let scene = RgbaImage::from_fn(1920, 1080, |x, y| {
-        let u = x * 3 / 2;
-        let v = 2 + y * 3 / 2;
-        let sample_y = if u > 2540 && v < 185 {
-            186 + (185 - v) / 2
-        } else {
-            v.min(1168)
-        };
-        let pixel = source[(u, sample_y)];
-        let fade = ((y as f32 - 779.) / 144.).clamp(0., 1.);
-        let fade = fade * fade * (3. - 2. * fade);
-        let mut out = Rgba([19, 22, 20, 255]);
-        for c in 0..3 {
-            out[c] = (pixel[c] as f32 * (1. - fade) + out[c] as f32 * fade) as u8;
-        }
-        out
+    // Lite build: small procedural gradient backdrop. The 2.1MB YouTube
+    // reference artwork and the setup mountains are removed; the embedded
+    // scene is 480x270 instead of a raw 1920x1080 frame.
+    let scene = RgbaImage::from_fn(480, 270, |x, y| {
+        let t = (x as f32 / 480. * 0.6 + y as f32 / 270. * 0.68).clamp(0., 1.);
+        let mix = |a: f32, b: f32| (a + (b - a) * t) as u8;
+        Rgba([mix(38., 16.), mix(64., 20.), mix(78., 24.), 255])
     });
-    let blur = imageops::blur(
-        &imageops::resize(&scene, 256, 144, imageops::FilterType::Triangle),
-        4.0,
-    );
-    // Keep detail for refraction on GLES 2 without a second full-size upload.
+    let blur = imageops::blur(&imageops::resize(&scene, 256, 144, imageops::FilterType::Triangle), 4.0);
     let dock_art = imageops::resize(&scene, 512, 288, imageops::FilterType::Triangle);
     std::fs::write(out.join("dock-yt.rgba"), dock_art.as_raw()).unwrap();
     blur.save(out.join("blur.png")).unwrap();
-    // Keep the wallpaper sharp. Frost belongs to the Dock capture only.
     std::fs::write(out.join("youtube.rgba"), scene.as_raw()).unwrap();
     // Translucent fallback for renderers without a working Dock shader.
     let dock = GrayImage::from_raw(1600, 200, corners::dock(1600, 200)).unwrap();
@@ -156,16 +135,6 @@ fn main() {
     });
     let shadow = imageops::resize(&shadow, 430, 80, imageops::FilterType::Triangle);
     std::fs::write(out.join("dock-shadow.a8"), shadow.as_raw()).unwrap();
-
-    // A fixed backdrop lets us bake the frosted panel once, including on GLES 2.
-    println!("cargo:rerun-if-changed=ui/setup-mountains.png");
-    let mountains = image::open("ui/setup-mountains.png").unwrap().to_rgb8();
-    let reduced = imageops::resize(&mountains, 480, 270, imageops::FilterType::Triangle);
-    let blurred = imageops::blur(&reduced, 5.5);
-    imageops::crop_imm(&blurred, 147, 23, 186, 224)
-        .to_image()
-        .save(out.join("setup-frost.png"))
-        .unwrap();
 
     let config = slint_build::CompilerConfiguration::new()
         .with_include_paths(vec![out])

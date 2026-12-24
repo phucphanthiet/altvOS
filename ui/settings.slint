@@ -46,14 +46,14 @@ component SettingsList inherits Rectangle {
         Text {
             x:root.u*0.26;y:0px;width:parent.width - root.u*0.68 - value.width;
             height:parent.height;vertical-alignment:center;
-            text:row.label;color:parent.ink;font-size:root.u*0.317;
+            text:row.label;color:parent.ink;font-size:root.u*0.35;
             font-weight:600;overflow:elide;
         }
         value := Text {
             width:min(root.u*3.4,self.preferred-width);height:parent.height;
             x:parent.width - self.width - root.u*(parent.arrow ? 0.57 : 0.26); y:0px;
             text:parent.checked ? "" : row.value; horizontal-alignment:right;vertical-alignment:center;
-            color:parent.bright ? #394f5b : #ffffffbb;font-size:root.u*0.272;overflow:elide;
+            color:parent.bright ? #394f5b : #ffffffbb;font-size:root.u*0.30;overflow:elide;
         }
         if self.checked: Path {
             x:parent.width - root.u*0.53; y:(parent.height - self.height)/2;
@@ -139,14 +139,14 @@ export component Preferences inherits Rectangle {
     }
     if root.interval || root.rows[root.selected].action=="page:interval": Text {
         x:root.u*0.93; y:root.u*7.1; width:root.u*7.42;
-        text:"Экран отключается, если вы не пользуетесь приставкой в течение выбранного времени. Таймер сна устройства действует отдельно."
-            + (root.interval ? " Чем дольше экран остаётся включённым, тем больше энергии он потребляет." : "");
+        text:"Màn hình sẽ tắt nếu không dùng trong thời gian đã chọn. Hẹn giờ ngủ của thiết bị hoạt động riêng."
+            + (root.interval ? " Màn hình bật càng lâu càng tốn điện." : "");
         color:#fffaf0; horizontal-alignment:center; wrap:word-wrap;
         font-size:root.u*0.238; font-weight:500;
     }
     if root.rows[root.selected].action=="volume": Text {
         x:root.u*0.4;y:root.u*6.9;width:root.u*8;
-        text:"Громкость меняется стрелками влево и вправо";
+        text:"Chỉnh âm lượng bằng phím trái/phải";
         color:#fffb;horizontal-alignment:center;font-size:root.u*0.235;
     }
     if root.progress<0.66: SettingsList {

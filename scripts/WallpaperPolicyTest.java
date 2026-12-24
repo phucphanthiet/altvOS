@@ -20,19 +20,6 @@ public final class WallpaperPolicyTest {
             WallpaperPolicy.sample(-1, 0, 1280);
             throw new AssertionError("Invalid image accepted");
         } catch (IllegalArgumentException expected) { }
-        long[] intervals = {0, 900000, 3600000, 21600000, 86400000};
-        assert !WallpaperPolicy.due(0, Long.MAX_VALUE);
-        for (int i = 1; i < intervals.length; i++) {
-            assert !WallpaperPolicy.due(i, intervals[i]-1);
-            assert WallpaperPolicy.due(i, intervals[i]);
-        }
-        for (int i = 0; i < WallpaperPolicy.CATEGORIES.length; i++) {
-            String url = WallpaperPolicy.search(i, 1920);
-            assert url.contains("purity=100") && url.contains("ratios=16x9");
-            assert url.contains("atleast=1920x1080");
-            assert url.contains("&q=") == (i != 0);
-        }
-        assert WallpaperPolicy.search(2, 1280).endsWith("1280x720&q=mountains");
         System.out.println("Wallpaper policy tests passed");
     }
 }

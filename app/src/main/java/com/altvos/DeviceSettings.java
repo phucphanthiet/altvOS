@@ -62,7 +62,7 @@ final class DeviceSettings {
         return bits | (host.walls.enabled() ? 32 : 0) | (host.walls.value("dim") << 6);
     }
 
-    private static String on(boolean value) { return value ? "Вкл." : "Выкл."; }
+    private static String on(boolean value) { return value ? "Bật" : "Tắt"; }
     private void add(String label, String value, String action) {
         rows.add(new Row(label, value == null ? "" : value, action));
     }
@@ -123,23 +123,23 @@ final class DeviceSettings {
         ConnectivityManager cm = host.getSystemService(ConnectivityManager.class);
         Network active = cm.getActiveNetwork();
         NetworkCapabilities caps = cm.getNetworkCapabilities(active);
-        String type = caps == null ? "Нет подключения" :
+        String type = caps == null ? "Chưa kết nối" :
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "Ethernet" :
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi" :
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN" : "Подключено";
-        system("Сеть и Интернет", type, Settings.ACTION_WIFI_SETTINGS);
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN" : "Đã kết nối";
+        system("Mạng và Internet", type, Settings.ACTION_WIFI_SETTINGS);
         if (caps != null) {
-            info("Доступ в Интернет", caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                    ? "Есть" : "Не подтверждён");
+            info("Truy cập Internet", caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    ? "Có" : "Chưa xác nhận");
             if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                 String ssid = host.network();
-                if (!ssid.isEmpty()) info("Имя сети", ssid);
+                if (!ssid.isEmpty()) info("Tên mạng", ssid);
             }
             LinkProperties props = cm.getLinkProperties(active);
             if (props != null) {
                 for (LinkAddress address : props.getLinkAddresses()) {
                     if (address.getAddress() instanceof java.net.Inet4Address)
-                        info("IP-адрес", address.getAddress().getHostAddress());
+                        info("Địa chỉ IP", address.getAddress().getHostAddress());
                 }
                 for (java.net.InetAddress address : props.getDnsServers()) {
                     if (address instanceof java.net.Inet4Address) info("DNS", address.getHostAddress());
@@ -147,16 +147,16 @@ final class DeviceSettings {
             }
         }
         system("VPN", Settings.ACTION_VPN_SETTINGS);
-        system("Беспроводные сети", Settings.ACTION_WIRELESS_SETTINGS);
+        system("Mạng không dây", Settings.ACTION_WIRELESS_SETTINGS);
     }
 
     private void storage() {
         StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-        info("Внутреннее хранилище", Formatter.formatFileSize(host, fs.getTotalBytes()));
-        info("Свободно", Formatter.formatFileSize(host, fs.getAvailableBytes()));
-        info("Занято", Formatter.formatFileSize(host, fs.getTotalBytes() - fs.getAvailableBytes()));
-        system("Управление хранилищем", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
-        system("Внешние накопители", Settings.ACTION_MEMORY_CARD_SETTINGS);
+        info("Bộ nhớ trong", Formatter.formatFileSize(host, fs.getTotalBytes()));
+        info("Còn trống", Formatter.formatFileSize(host, fs.getAvailableBytes()));
+        info("Đã dùng", Formatter.formatFileSize(host, fs.getTotalBytes() - fs.getAvailableBytes()));
+        system("Quản lý bộ nhớ", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+        system("Bộ nhớ ngoài", Settings.ACTION_MEMORY_CARD_SETTINGS);
     }
 
     private static final String ORIGINAL = "originalScreenTimeout";
@@ -172,25 +172,25 @@ final class DeviceSettings {
     }
 
     static String duration(Integer ms) {
-        if (ms == null) return "Неизвестно";
-        if (ms < 0 || ms == Integer.MAX_VALUE) return "Без ограничения";
-        if (ms < 1000) return ms + " мс";
-        if (ms % 60000 != 0) return ms / 1000 + " с";
-        return ms % 3600000 == 0 ? ms / 3600000 + " ч" : ms / 60000 + " мин";
+        if (ms == null) return "Không rõ";
+        if (ms < 0 || ms == Integer.MAX_VALUE) return "Không giới hạn";
+        if (ms < 1000) return ms + " ms";
+        if (ms % 60000 != 0) return ms / 1000 + " giây";
+        return ms % 3600000 == 0 ? ms / 3600000 + " giờ" : ms / 60000 + " phút";
     }
 
     private void sleepRows() {
         Integer screen = timeout(false), sleep = timeout(true);
-        system("Заставка", Settings.ACTION_DREAM_SETTINGS);
-        String sleepValue = sleep != null && sleep == 0 ? "Без ограничения" : duration(sleep);
+        system("Màn hình chờ", Settings.ACTION_DREAM_SETTINGS);
+        String sleepValue = sleep != null && sleep == 0 ? "Không giới hạn" : duration(sleep);
         // W2 TvSettings crashes creating DaydreamActivity even though it is exported.
-        if (W2) info("Сон устройства", sleepValue);
-        else system("Сон устройства", sleepValue, "sleepSettings");
-        add("Отключение экрана", duration(screen), "page:interval");
+        if (W2) info("Ngủ thiết bị", sleepValue);
+        else system("Ngủ thiết bị", sleepValue, "sleepSettings");
+        add("Tắt màn hình", duration(screen), "page:interval");
         if (sleep != null && sleep > 0 && screen != null && (screen < 0 || sleep < screen))
-            info("Ограничено таймером сна", duration(sleep));
+            info("Bị giới hạn bởi hẹn giờ ngủ", duration(sleep));
         if (prefs.contains(ORIGINAL) && Settings.System.canWrite(host))
-            add("Вернуть интервал экрана", duration(prefs.getInt(ORIGINAL, 0)), "timeout:restore");
+            add("Khôi phục thời gian tắt màn hình", duration(prefs.getInt(ORIGINAL, 0)), "timeout:restore");
     }
 
     private void intervalRows() {
@@ -200,15 +200,15 @@ final class DeviceSettings {
             for (int minutes : MINUTES) {
                 boolean checked = minutes == 0 ? screen < 0 || screen == Integer.MAX_VALUE
                                                : screen == minutes * 60000;
-                String label = minutes == 0 ? "Никогда" : minutes < 60 ? minutes + " минут"
-                        : minutes == 60 ? "1 час" : minutes / 60 + " часа";
+                String label = minutes == 0 ? "Không bao giờ" : minutes < 60 ? minutes + " phút"
+                        : minutes == 60 ? "1 giờ" : minutes / 60 + " giờ";
                 add(label, checked ? "✓" : "", "timeout:" + minutes);
                 matched |= checked;
             }
             if (!matched) info(duration(screen), "✓");
         } else {
-            if (!Settings.System.canWrite(host)) system("Разрешить изменение таймера", "write");
-            system("Параметры экрана", Settings.ACTION_DISPLAY_SETTINGS);
+            if (!Settings.System.canWrite(host)) system("Cho phép đổi hẹn giờ", "write");
+            system("Cài đặt màn hình", Settings.ACTION_DISPLAY_SETTINGS);
         }
     }
 
@@ -234,115 +234,105 @@ final class DeviceSettings {
     private void populate(String page) {
         switch (page) {
             case "root":
-                page("Основные", "general");
-                page("Профили и учётные записи", "accounts");
-                page("Видео и аудио", "media");
-                page("Оформление", "look");
-                page("Обои", "wall");
-                page("Заставка и сон", "sleep");
-                page("Уведомления", "notifications");
-                page("Пульты и устройства", "remotes");
-                page("Универсальный доступ", "access");
-                page("Приложения", "apps");
-                page("Сеть", "network");
-                page("Хранилище", "storage");
-                page("Система", "system");
+                page("Chung", "general");
+                page("Hồ sơ và tài khoản", "accounts");
+                page("Hình ảnh và âm thanh", "media");
+                page("Giao diện", "look");
+                page("Hình nền", "wall");
+                page("Màn hình chờ và ngủ", "sleep");
+                page("Thông báo", "notifications");
+                page("Remote và thiết bị", "remotes");
+                page("Trợ năng", "access");
+                page("Ứng dụng", "apps");
+                page("Mạng", "network");
+                page("Bộ nhớ", "storage");
+                page("Hệ thống", "system");
                 break;
             case "general":
-                page("Об этом устройстве", "about");
-                page("Оформление", "look");
-                add("Отключение экрана", duration(timeout(false)), "page:interval");
-                system("Язык и регион", Locale.getDefault().getDisplayLanguage(), Settings.ACTION_LOCALE_SETTINGS);
-                system("Клавиатура", Settings.ACTION_INPUT_METHOD_SETTINGS);
-                system("Дата и время", host.clockText(), Settings.ACTION_DATE_SETTINGS);
-                info("Часовой пояс", TimeZone.getDefault().getID());
-                system("Конфиденциальность", Settings.ACTION_PRIVACY_SETTINGS);
-                system("Безопасность", Settings.ACTION_SECURITY_SETTINGS);
-                system("Правовые документы", Settings.ACTION_SHOW_REGULATORY_INFO);
+                page("Giới thiệu thiết bị", "about");
+                page("Giao diện", "look");
+                add("Tắt màn hình", duration(timeout(false)), "page:interval");
+                system("Ngôn ngữ và khu vực", Locale.getDefault().getDisplayLanguage(), Settings.ACTION_LOCALE_SETTINGS);
+                system("Bàn phím", Settings.ACTION_INPUT_METHOD_SETTINGS);
+                system("Ngày và giờ", host.clockText(), Settings.ACTION_DATE_SETTINGS);
+                info("Múi giờ", TimeZone.getDefault().getID());
+                system("Quyền riêng tư", Settings.ACTION_PRIVACY_SETTINGS);
+                system("Bảo mật", Settings.ACTION_SECURITY_SETTINGS);
+                system("Thông tin pháp lý", Settings.ACTION_SHOW_REGULATORY_INFO);
                 break;
             case "about":
-                info("Производитель", Build.MANUFACTURER);
-                info("Модель", Build.MODEL);
+                info("Hãng sản xuất", Build.MANUFACTURER);
+                info("Model", Build.MODEL);
                 info("Android", Build.VERSION.RELEASE);
-                info("Версия API", Integer.toString(Build.VERSION.SDK_INT));
-                info("Обновление безопасности", Build.VERSION.SECURITY_PATCH);
-                info("Архитектура", Build.SUPPORTED_ABIS[0]);
+                info("Phiên bản API", Integer.toString(Build.VERSION.SDK_INT));
+                info("Bản vá bảo mật", Build.VERSION.SECURITY_PATCH);
+                info("Kiến trúc", Build.SUPPORTED_ABIS[0]);
                 ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
                 host.getSystemService(ActivityManager.class).getMemoryInfo(memory);
-                info("Оперативная память", Formatter.formatFileSize(host, memory.totalMem));
-                info("Доступно ОЗУ", Formatter.formatFileSize(host, memory.availMem));
+                info("RAM", Formatter.formatFileSize(host, memory.totalMem));
+                info("RAM còn trống", Formatter.formatFileSize(host, memory.availMem));
                 try {
-                    info("altvOS", host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionName);
+                    info("altvOS Lite", host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionName);
                 } catch (PackageManager.NameNotFoundException ignored) { }
-                system("Сведения Android", Settings.ACTION_DEVICE_INFO_SETTINGS);
+                system("Thông tin Android", Settings.ACTION_DEVICE_INFO_SETTINGS);
                 break;
             case "accounts":
-                if (!W2) system("Профили", "android.settings.USER_SETTINGS");
-                system("Аккаунты и синхронизация", Settings.ACTION_SYNC_SETTINGS);
-                system("Добавить аккаунт", Settings.ACTION_ADD_ACCOUNT);
+                if (!W2) system("Hồ sơ", "android.settings.USER_SETTINGS");
+                system("Tài khoản và đồng bộ", Settings.ACTION_SYNC_SETTINGS);
+                system("Thêm tài khoản", Settings.ACTION_ADD_ACCOUNT);
                 break;
             case "wall":
                 Wallpapers wall = host.walls;
-                add("Обои", on(wall.enabled()), "wall:enabled");
-                toggle("Top Shelf", "shelf");
-                add("Источник", wall.local() ? "Мои фото" : "Wallhaven", "wall:source");
-                add("Выбрать с диска", wall.value("count") + " / 12", "wall:pick");
-                if (!wall.local()) add("Категория", WallpaperPolicy.CATEGORIES[wall.value("category")], "wall:category");
-                add("Смена обоев", WallpaperPolicy.PERIODS[wall.value("interval")], "wall:interval");
-                add("Затемнение", wall.value("dim") * 10 + " %", "wall:dim");
-                if (!wall.local() || wall.value("count") > 1) add("Следующие обои", "", "wall:next");
+                add("Hình nền ảnh nhà", on(wall.enabled()), "wall:enabled");
+                add("Chọn ảnh từ máy", wall.value("count") + " / 12", "wall:pick");
+                add("Làm tối nền", wall.value("dim") * 10 + " %", "wall:dim");
                 break;
             case "look":
-                toggle("Рекомендации Top Shelf", "shelf");
-                toggle("Фирменный фон YouTube", "youtube");
-                toggle("Стеклянная панель Dock", "glass");
-                toggle("Увеличение плиток", "zoom");
-                toggle("Часы на главном экране", "clock");
-                add("Фото из профиля Android", on(prefs.getBoolean("photo", false)
-                        && host.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED), "toggle:photo");
-                system("Разрешения altvOS", "app:" + host.getPackageName());
+                toggle("Phóng to ô ứng dụng", "zoom");
+                toggle("Đồng hồ màn hình chính", "clock");
+                system("Quyền của altvOS Lite", "app:" + host.getPackageName());
                 break;
             case "media":
                 Display.Mode mode = host.getWindowManager().getDefaultDisplay().getMode();
-                system("Экран", mode.getPhysicalWidth() + " × " + mode.getPhysicalHeight(), Settings.ACTION_DISPLAY_SETTINGS);
-                info("Частота обновления", String.format(Locale.getDefault(), "%.2f Гц", mode.getRefreshRate()));
-                info("Поддержка HDR", host.getWindowManager().getDefaultDisplay().getHdrCapabilities()
-                        .getSupportedHdrTypes().length > 0 ? "Есть" : "Не заявлена");
+                system("Màn hình", mode.getPhysicalWidth() + " × " + mode.getPhysicalHeight(), Settings.ACTION_DISPLAY_SETTINGS);
+                info("Tần số quét", String.format(Locale.getDefault(), "%.2f Hz", mode.getRefreshRate()));
+                info("Hỗ trợ HDR", host.getWindowManager().getDefaultDisplay().getHdrCapabilities()
+                        .getSupportedHdrTypes().length > 0 ? "Có" : "Không hỗ trợ");
                 int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
                 int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                add("Громкость", volume + " / " + max, audio.isVolumeFixed() ? "" : "volume");
-                system("Параметры звука", Settings.ACTION_SOUND_SETTINGS);
-                system("Трансляция экрана", Settings.ACTION_CAST_SETTINGS);
-                system("Видео и звук SlimBOX", "vendor");
+                add("Âm lượng", volume + " / " + max, audio.isVolumeFixed() ? "" : "volume");
+                system("Cài đặt âm thanh", Settings.ACTION_SOUND_SETTINGS);
+                system("Truyền màn hình", Settings.ACTION_CAST_SETTINGS);
+                system("Hình ảnh và âm thanh SlimBOX", "vendor");
                 break;
             case "sleep": sleepRows(); break;
             case "interval": intervalRows(); break;
             case "notifications":
-                system("Уведомления Android", "android.settings.NOTIFICATION_SETTINGS");
-                info("Уведомления altvOS", on(host.getSystemService(NotificationManager.class).areNotificationsEnabled()));
-                system("Не беспокоить", "android.settings.ZEN_MODE_SETTINGS");
-                system("Доступ к уведомлениям", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-                page("Приложения", "apps");
+                system("Thông báo Android", "android.settings.NOTIFICATION_SETTINGS");
+                info("Thông báo altvOS Lite", on(host.getSystemService(NotificationManager.class).areNotificationsEnabled()));
+                system("Không làm phiền", "android.settings.ZEN_MODE_SETTINGS");
+                system("Truy cập thông báo", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                page("Ứng dụng", "apps");
                 break;
             case "remotes":
-                system("Bluetooth и сопряжение", Settings.ACTION_BLUETOOTH_SETTINGS);
-                system("Физическая клавиатура", Settings.ACTION_HARD_KEYBOARD_SETTINGS);
-                system("Устройства и HDMI-CEC", "vendor");
+                system("Bluetooth và ghép nối", Settings.ACTION_BLUETOOTH_SETTINGS);
+                system("Bàn phím vật lý", Settings.ACTION_HARD_KEYBOARD_SETTINGS);
+                system("Thiết bị và HDMI-CEC", "vendor");
                 for (int id : InputDevice.getDeviceIds()) {
                     InputDevice device = InputDevice.getDevice(id);
                     if (device != null && !device.isVirtual() && (Build.VERSION.SDK_INT < 29 || device.isExternal()))
-                        info("Устройство", device.getName());
+                        info("Thiết bị", device.getName());
                 }
                 break;
             case "access":
-                system("Специальные возможности", Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                system("Субтитры", Settings.ACTION_CAPTIONING_SETTINGS);
-                system("Размер текста", "android.settings.FONT_SIZE");
+                system("Trợ năng", Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                system("Phụ đề", Settings.ACTION_CAPTIONING_SETTINGS);
+                system("Cỡ chữ", "android.settings.FONT_SIZE");
                 break;
             case "apps":
-                system("Все приложения Android", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
-                system("Приложения по умолчанию", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
-                system("Домашний экран", Settings.ACTION_HOME_SETTINGS);
+                system("Tất cả ứng dụng Android", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
+                system("Ứng dụng mặc định", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+                system("Màn hình chính", Settings.ACTION_HOME_SETTINGS);
                 system("altvOS", "app:" + host.getPackageName());
                 LauncherActivity.AppEntry[] apps = host.installedApps();
                 java.util.Arrays.sort(apps, (a,b) -> a.title.compareToIgnoreCase(b.title));
@@ -353,26 +343,23 @@ final class DeviceSettings {
             case "network": network(); break;
             case "storage": storage(); break;
             case "system":
-                page("Об этом устройстве", "about");
-                add("Мастер первоначальной настройки", "altvOS", "setup");
-                add("Проверить обновления", "altvOS", "update");
-                add("Автопроверка обновлений altvOS", on(UpdateJob.enabled(host)), "toggle:autoUpdates");
-                system("Обновление системы", "android.settings.SYSTEM_UPDATE_SETTINGS");
-                system("Безопасность", Settings.ACTION_SECURITY_SETTINGS);
-                system("Настройки SlimBOX", "vendor");
-                system("Параметры разработчика", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-                info("Перезагрузка и сброс", "В меню Android");
+                page("Giới thiệu thiết bị", "about");
+                system("Cập nhật hệ thống", "android.settings.SYSTEM_UPDATE_SETTINGS");
+                system("Bảo mật", Settings.ACTION_SECURITY_SETTINGS);
+                system("Cài đặt SlimBOX", "vendor");
+                system("Tuỳ chọn nhà phát triển", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+                info("Khởi động lại và đặt lại", "Trong menu Android");
                 break;
         }
         if (!page.equals("root") && !page.equals("interval"))
-            system("Все настройки Android", Settings.ACTION_SETTINGS);
+            system("Tất cả cài đặt Android", Settings.ACTION_SETTINGS);
     }
 
     Row[] list(String page) {
         rows.clear();
         try { populate(page); }
         catch (RuntimeException unavailable) {
-            add("Настройки Android", "", Settings.ACTION_SETTINGS);
+            add("Cài đặt Android", "", Settings.ACTION_SETTINGS);
         }
         return rows.toArray(new Row[0]);
     }
@@ -380,18 +367,9 @@ final class DeviceSettings {
     boolean apply(String action, int direction) {
         try {
             if (action.startsWith("wall:")) return host.walls.apply(action.substring(5), direction);
-            if (action.equals("update")) {
-                host.runOnUiThread(host.updates::check);
-            } else if (action.equals("toggle:autoUpdates")) {
-                UpdateJob.setEnabled(host, !UpdateJob.enabled(host));
-            } else if (action.startsWith("toggle:")) {
+            if (action.startsWith("toggle:")) {
                 String key = action.substring(7);
-                if (key.equals("photo")) {
-                    boolean granted = host.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
-                            == PackageManager.PERMISSION_GRANTED;
-                    prefs.edit().putBoolean(key, !granted || !prefs.getBoolean(key, false)).apply();
-                    if (!granted) host.requestPhoto();
-                } else prefs.edit().putBoolean(key, !prefs.getBoolean(key, true)).apply();
+                prefs.edit().putBoolean(key, !prefs.getBoolean(key, true)).apply();
             } else if (action.equals("volume")) {
                 if (direction == 0) host.startActivity(intent(Settings.ACTION_SOUND_SETTINGS));
                 else audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,

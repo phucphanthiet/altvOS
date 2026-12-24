@@ -55,11 +55,12 @@ impl Android {
         ui.set_wall_dim(((flags >> 6) & 7) as f32 * 0.1);
         ui.set_check_wall(true);
         ui.window().request_redraw();
-        ui.set_enable_shelf(flags & 1 != 0);
-        ui.set_enable_glass(flags & 2 != 0);
+        // Lite build: Top Shelf, glass dock and YouTube art are removed.
+        ui.set_enable_shelf(false);
+        ui.set_enable_glass(false);
         ui.set_enable_zoom(flags & 4 != 0);
         ui.set_enable_clock(flags & 8 != 0);
-        ui.set_enable_youtube(flags & 16 != 0);
+        ui.set_enable_youtube(false);
     }
 }
 
@@ -109,7 +110,7 @@ impl State {
         ui.set_panel(-1);
         self.settings.stack = vec![Page {
             id: "root".into(),
-            title: "Настройки".into(),
+            title: "Cài đặt".into(),
             selected: 0,
         }];
         self.show_page(ui, 0);
@@ -136,7 +137,7 @@ impl State {
                 ui.set_settings_rows(ModelRc::new(VecModel::from(rows)));
                 ui.set_setting_index(selected.clamp(0, last));
             }
-            _ => ui.set_message("Не удалось получить настройки Android".into()),
+            _ => ui.set_message("Không lấy được cài đặt Android".into()),
         }
     }
 
@@ -160,7 +161,7 @@ impl State {
         // A horizontal gesture can adjust a control or navigate, never confirm an action.
         let adjustable = matches!(
             row.action.as_str(),
-            "volume" | "wall:category" | "wall:interval" | "wall:dim" | "wall:source"
+            "volume" | "wall:dim"
         );
         if direction != 0 && !adjustable {
             if direction < 0 {
@@ -200,7 +201,7 @@ impl State {
                 })
                 .unwrap_or(false);
             if !ok {
-                ui.set_message("Действие недоступно на этом устройстве".into());
+                ui.set_message("Thao tác không khả dụng trên thiết bị này".into());
             } else if row.action.starts_with("timeout:") && ui.get_section() == "interval" {
                 self.setting(ui, -1, 0);
             } else if row.action.starts_with("toggle:")

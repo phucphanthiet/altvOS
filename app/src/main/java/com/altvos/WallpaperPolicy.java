@@ -1,23 +1,9 @@
 package com.altvos;
 
+// Lite build: local static wallpaper only. No Wallhaven, no rotation timer.
 final class WallpaperPolicy {
-    static final String[] CATEGORIES = {"Все", "Природа", "Горы", "Океан", "Космос", "Города", "Абстракция"};
-    private static final String[] TAGS = {"", "nature", "mountains", "ocean", "space", "cityscape", "abstract"};
-    static final String[] PERIODS = {"Вручную", "15 минут", "1 час", "6 часов", "Сутки"};
-    private static final int[] MINUTES = {0, 15, 60, 360, 1440};
-
-    static boolean due(int period, long elapsed) {
-        return period != 0 && elapsed >= MINUTES[period] * 60000L;
-    }
-
     static int width(int w, int h) {
         return Math.max(16, Math.min(1920, Math.min(w, h * 16 / 9)) / 16 * 16);
-    }
-
-    static String search(int category, int width) {
-        int min = width <= 1280 ? 1280 : 1920;
-        return "https://wallhaven.cc/api/v1/search?ratios=16x9&purity=100&sorting=toplist&atleast="
-                + min + "x" + min * 9 / 16 + (category == 0 ? "" : "&q=" + TAGS[category]);
     }
 
     // Bound the intermediate bitmap even for panoramas and portrait photos.

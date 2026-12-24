@@ -15,11 +15,11 @@ android {
     ndkVersion = androidNdkVersion
 
     defaultConfig {
-        applicationId = "com.altvos"
+        applicationId = "com.phuc.altvoslite"
         minSdk = minimumAndroidApi
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 41
+        versionName = "0.4.0-lite1"
     }
 
     splits {
@@ -40,7 +40,7 @@ android {
             val apk = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
             val architecture = apk.getFilter(com.android.build.OutputFile.ABI) ?: "universal"
             val suffix = if (buildType.name == "release") "-unsigned" else ""
-            apk.outputFileName = "altvOS-${architecture}-${versionName}-${buildType.name}${suffix}.apk"
+            apk.outputFileName = "altvOS-Lite-${architecture}-${versionName}-${buildType.name}${suffix}.apk"
         }
     }
 }

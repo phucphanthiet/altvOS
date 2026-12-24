@@ -89,12 +89,11 @@ final class QuickControls {
     }
 
     private void power(DeviceSettings settings) {
-        if (!PowerMenuService.ready()) {
-            add("Включить «altvOS · Меню питания»", "", Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            return;
-        }
-        add("Выключить", "", "q:3");
-        if (rebootIntent(settings) != null) add("Перезагрузить", "", "q:restart");
+        // Lite build: no Accessibility power service on Sony. Reboot via the
+        // system intent when the firmware exposes it; power-off stays on the
+        // remote's power button.
+        if (rebootIntent(settings) != null) add("Khởi động lại", "", "q:restart");
+        add("Tắt TV bằng nút nguồn trên remote", "", "");
     }
 
     private Intent inputIntent(TvInputInfo input) {
@@ -116,11 +115,11 @@ final class QuickControls {
                 if (label == null) label = input.loadLabel(host);
                 int state = manager.getInputState(input.getId());
                 add(label == null ? "HDMI" : label.toString(),
-                        state == TvInputManager.INPUT_STATE_DISCONNECTED ? "Нет сигнала" : "",
+                        state == TvInputManager.INPUT_STATE_DISCONNECTED ? "Không có tín hiệu" : "",
                         "q:input:" + input.getId());
             }
         }
-        if (menu.isEmpty()) add("Нет доступных HDMI-входов", "", "");
+        if (menu.isEmpty()) add("Không có cổng HDMI khả dụng", "", "");
     }
 
     private boolean selectInput(String id) {
@@ -141,29 +140,28 @@ final class QuickControls {
                     break;
                 case 3:
                     if (panel) { power(settings); break; }
-                    add("Меню питания", PowerMenuService.ready() ? "Готово" : "Настроить", "q:3");
-                    add("Служба питания", PowerMenuService.ready() ? "Вкл." : "Выкл.", Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                    add("Nguồn", "Nút nguồn remote", "q:3");
                     break;
                 case 4: networks(panel); break;
                 case 5:
                     NotificationManager n = host.getSystemService(NotificationManager.class);
                     int filter = n.getCurrentInterruptionFilter();
-                    String mode = filter == 1 ? "Выкл." : filter == 2 ? "Приоритет" :
-                            filter == 3 ? "Тишина" : filter == 4 ? "Будильники" : "Неизвестно";
-                    add("Не беспокоить", mode, "");
+                    String mode = filter == 1 ? "Tắt" : filter == 2 ? "Ưu tiên" :
+                            filter == 3 ? "Im lặng" : filter == 4 ? "Báo thức" : "Không rõ";
+                    add("Không làm phiền", mode, "");
                     if (n.isNotificationPolicyAccessGranted()) {
-                        add("Приоритетные", "", "q:priority");
-                        add("Снять ограничение altvOS", "", "q:normal");
-                    } else add("Разрешить управление", "", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
-                    section("Правила Android", id);
+                        add("Ưu tiên", "", "q:priority");
+                        add("Bỏ giới hạn altvOS Lite", "", "q:normal");
+                    } else add("Cho phép điều khiển", "", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                    section("Quy tắc Android", id);
                     break;
                 case 6:
-                    for (Row r : settings.list("media")) if (r.label.equals("Громкость")) {
-                        add("Громкость   − / +", r.value, r.action);
+                    for (Row r : settings.list("media")) if (r.action.equals("volume")) {
+                        add("Âm lượng   − / +", r.value, r.action);
                     }
-                    section("Параметры звука", id);
+                    section("Cài đặt âm thanh", id);
                     for (AudioDeviceInfo d : host.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                        add("Выход", d.getProductName().toString(), "");
+                        add("Đầu ra", d.getProductName().toString(), "");
                     break;
                 case 7:
                     for (Row r : settings.list("sleep")) menu.add(r);
@@ -173,11 +171,11 @@ final class QuickControls {
                     BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                     if (adapter != null) {
                         if (Build.VERSION.SDK_INT >= 31 && !granted(Manifest.permission.BLUETOOTH_CONNECT))
-                            add("Показать сопряжённые", "", "q:bluetooth");
+                            add("Hiện thiết bị đã ghép nối", "", "q:bluetooth");
                         else if (adapter.isEnabled()) {
                             for (android.bluetooth.BluetoothDevice d : adapter.getBondedDevices())
-                                add("Сопряжено", d.getName()==null ? "Bluetooth" : d.getName(), "q:8");
-                        } else add("Bluetooth", "Выкл.", "q:8");
+                                add("Đã ghép nối", d.getName()==null ? "Bluetooth" : d.getName(), "q:8");
+                        } else add("Bluetooth", "Tắt", "q:8");
                     }
                     break;
                 case 9:
@@ -185,29 +183,29 @@ final class QuickControls {
                     AccessibilityManager manager = host.getSystemService(AccessibilityManager.class);
                     for (android.accessibilityservice.AccessibilityServiceInfo service :
                             manager.getEnabledAccessibilityServiceList(-1))
-                        add(service.getResolveInfo().loadLabel(host.getPackageManager()).toString(), "Вкл.", "q:9");
+                        add(service.getResolveInfo().loadLabel(host.getPackageManager()).toString(), "Bật", "q:9");
                     break;
                 case 10:
                     if (panel) { inputs(); break; }
-                    if (host.hasParentalControls()) section("Родительский контроль", id);
-                    add("Защита устройства", host.getSystemService(android.app.KeyguardManager.class).isDeviceSecure()
-                            ? "Настроена" : "Нет блокировки", Settings.ACTION_SECURITY_SETTINGS);
-                    add("Конфиденциальность", "", Settings.ACTION_PRIVACY_SETTINGS);
+                    if (host.hasParentalControls()) section("Kiểm soát của phụ huynh", id);
+                    add("Bảo vệ thiết bị", host.getSystemService(android.app.KeyguardManager.class).isDeviceSecure()
+                            ? "Đã thiết lập" : "Không có khoá", Settings.ACTION_SECURITY_SETTINGS);
+                    add("Quyền riêng tư", "", Settings.ACTION_PRIVACY_SETTINGS);
                     break;
                 case 11:
                     String term = query;
-                    add("Найти приложение", term, "q:search");
-                    section("Поиск Android", id);
+                    add("Tìm ứng dụng", term, "q:search");
+                    section("Tìm kiếm Android", id);
                     if (!term.isEmpty()) {
                         for (LauncherActivity.AppEntry a : host.installedApps())
                             if (a.info != null && a.title.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT)))
                                 add(a.title, "", "q:launch:" + a.packageName);
-                        if (menu.size()==2) add("Совпадений нет", "", "");
+                        if (menu.size()==2) add("Không có kết quả", "", "");
                     }
                     break;
             }
-        } catch (RuntimeException unavailable) { add("Нет доступа к данным", "", ""); }
-        if (menu.isEmpty()) section("Открыть в Android", id);
+        } catch (RuntimeException unavailable) { add("Không truy cập được dữ liệu", "", ""); }
+        if (menu.isEmpty()) section("Mở trong Android", id);
         return menu.toArray(new Row[0]);
     }
 
@@ -216,29 +214,29 @@ final class QuickControls {
     private void networks(boolean panel) {
         WifiManager wifi = wifi();
         String name = host.network();
-        if (!target.isEmpty() && target.equals(name)) { status = "Подключено"; target = ""; }
+        if (!target.isEmpty() && target.equals(name)) { status = "Đã kết nối"; target = ""; }
         if (panel) {
-            if (!name.isEmpty()) menu.add(new Row(name, "Подключено", "q:4", -1));
-        } else add("Подключение", host.connection(), "");
-        if (!status.isEmpty() && !(panel && status.equals("Подключено"))) add(status, "", "");
-        if (!panel) section("Настроить Wi-Fi в Android", 4);
-        if (wifi == null || !wifi.isWifiEnabled()) { add("Wi-Fi", "Выкл.", "q:4"); return; }
+            if (!name.isEmpty()) menu.add(new Row(name, "Đã kết nối", "q:4", -1));
+        } else add("Kết nối", host.connection(), "");
+        if (!status.isEmpty() && !(panel && status.equals("Đã kết nối"))) add(status, "", "");
+        if (!panel) section("Cài đặt Wi-Fi trong Android", 4);
+        if (wifi == null || !wifi.isWifiEnabled()) { add("Wi-Fi", "Tắt", "q:4"); return; }
         if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             if (panel) {
                 boolean retry = host.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION);
-                add("Разрешить поиск сетей", "", retry ? "q:wifiPermission" : "app:" + host.getPackageName());
-                section("Настройки Wi-Fi", 4);
+                add("Cho phép tìm mạng", "", retry ? "q:wifiPermission" : "app:" + host.getPackageName());
+                section("Cài đặt Wi-Fi", 4);
                 return;
             }
-            add("Разрешить поиск сетей", "", "q:location");
-            add("Разрешения altvOS", "", "app:" + host.getPackageName());
+            add("Cho phép tìm mạng", "", "q:location");
+            add("Quyền của altvOS Lite", "", "app:" + host.getPackageName());
             return;
         }
         if (Build.VERSION.SDK_INT>=28 && !host.getSystemService(LocationManager.class).isLocationEnabled()) {
-            add("Включить геолокацию", "", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            add("Bật định vị", "", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
             return;
         }
-        if (!panel) add("Обновить список", "", "q:scan");
+        if (!panel) add("Làm mới danh sách", "", "q:scan");
         ArrayList<ScanResult> scans = new ArrayList<>(wifi.getScanResults());
         scans.sort((a,b) -> Integer.compare(b.level,a.level));
         HashSet<String> seen = new HashSet<>();
@@ -252,17 +250,17 @@ final class QuickControls {
             if (!seen.add(type+":"+ssid)) continue;
             String action = Build.VERSION.SDK_INT < 30 || type.equals("system") ? "q:4" : "q:join:"+type+":"+ssid;
             if (panel) {
-                menu.add(new Row(ssid, type.equals("open") ? "Открытая" : "", action,
+                menu.add(new Row(ssid, type.equals("open") ? "Mở" : "", action,
                         1 + WifiManager.calculateSignalLevel(scan.level, 4)));
             } else {
-                add(ssid, (ssid.equals(name) ? "В сети " : type.equals("open") ? "Открытая " : "") +
-                        scan.level + " дБм", action);
+                add(ssid, (ssid.equals(name) ? "Đang kết nối " : type.equals("open") ? "Mở " : "") +
+                        scan.level + " dBm", action);
             }
         }
         if (panel) {
-            add(seen.isEmpty() ? "Искать сети" : "Обновить список", "", "q:refreshWifi");
-            section("Настройки Wi-Fi", 4);
-        } else if (seen.isEmpty()) add("Нет видимых сетей", "", "");
+            add(seen.isEmpty() ? "Tìm mạng" : "Làm mới danh sách", "", "q:refreshWifi");
+            section("Cài đặt Wi-Fi", 4);
+        } else if (seen.isEmpty()) add("Không thấy mạng nào", "", "");
     }
 
     boolean apply(String action) {
@@ -272,7 +270,7 @@ final class QuickControls {
                 case "refreshWifi": afterPermission(); return true;
                 case "restart":
                     Intent restart = rebootIntent(host.settings());
-                    if (restart == null || !PowerMenuService.ready()) return false;
+                    if (restart == null) return false;
                     host.startActivity(restart);
                     return true;
                 case "location":
@@ -283,7 +281,7 @@ final class QuickControls {
                     host.runOnUiThread(() -> host.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},81));
                     return true;
                 case "scan":
-                    status = wifi().startScan() ? "Поиск запрошен" : "Последние результаты Android";
+                    status = wifi().startScan() ? "Đã yêu cầu tìm kiếm" : "Kết quả gần nhất của Android";
                     return true;
                 case "priority": case "normal":
                     host.getSystemService(NotificationManager.class).setInterruptionFilter(
@@ -333,15 +331,15 @@ final class QuickControls {
                 : android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         if (search) { text.setText(query); text.selectAll(); }
         AlertDialog.Builder builder = new AlertDialog.Builder(host)
-                .setTitle(search ? "Найти приложение" : ssid)
-                .setNegativeButton("Отмена", (dialog,which) -> hideKeyboard(text))
+                .setTitle(search ? "Tìm ứng dụng" : ssid)
+                .setNegativeButton("Huỷ", (dialog,which) -> hideKeyboard(text))
                 .setOnCancelListener(dialog -> hideKeyboard(text))
-                .setPositiveButton(search ? "Найти" : "Продолжить", (dialog,which) -> {
+                .setPositiveButton(search ? "Tìm" : "Tiếp tục", (dialog,which) -> {
                     hideKeyboard(text);
                     if (search) query = text.getText().toString().trim();
                     else if (Build.VERSION.SDK_INT>=30) join(type,ssid,text.getText().toString());
                 });
-        if (open) builder.setMessage("Добавить открытую сеть Wi-Fi?");
+        if (open) builder.setMessage("Thêm mạng Wi-Fi mở?");
         else builder.setView(text);
         AlertDialog dialog = builder.show();
         if (!open) {
@@ -368,18 +366,18 @@ final class QuickControls {
             host.startActivityForResult(new Intent(Settings.ACTION_WIFI_ADD_NETWORKS)
                     .putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST,list),ADD);
         } catch (IllegalArgumentException bad) {
-            Toast.makeText(host,"Проверьте параметры сети",Toast.LENGTH_LONG).show();
+            Toast.makeText(host,"Kiểm tra thông tin mạng",Toast.LENGTH_LONG).show();
         } catch (RuntimeException unavailable) {
-            status = "Подключите сеть через Android";
+            status = "Kết nối mạng qua Android";
         }
     }
 
     void result(int result, Intent data) {
         ArrayList<Integer> codes = data==null ? null : data.getIntegerArrayListExtra(Settings.EXTRA_WIFI_NETWORK_RESULT_LIST);
-        if (result != Activity.RESULT_OK) { target = ""; status = "Добавление отменено"; }
-        else if (codes==null || codes.isEmpty()) status = "Проверьте подключение";
-        else if (codes.get(0)==Settings.ADD_WIFI_RESULT_SUCCESS) status = "Сеть сохранена";
-        else if (codes.get(0)==Settings.ADD_WIFI_RESULT_ALREADY_EXISTS) status = "Уже сохранена";
-        else status = "Не удалось добавить сеть";
+        if (result != Activity.RESULT_OK) { target = ""; status = "Đã huỷ thêm mạng"; }
+        else if (codes==null || codes.isEmpty()) status = "Kiểm tra kết nối";
+        else if (codes.get(0)==Settings.ADD_WIFI_RESULT_SUCCESS) status = "Đã lưu mạng";
+        else if (codes.get(0)==Settings.ADD_WIFI_RESULT_ALREADY_EXISTS) status = "Đã lưu trước đó";
+        else status = "Không thêm được mạng";
     }
 }

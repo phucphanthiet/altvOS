@@ -24,7 +24,7 @@ mod loader;
 use crate::window::{COLUMNS, priority, resident};
 use loader::{Job, Loader, Output, Pixels, Poster};
 const ICON_SIZE: u32 = 160;
-static WALLPAPER: &[u8; 1920 * 1080 * 4] =
+static WALLPAPER: &[u8; 480 * 270 * 4] =
     include_bytes!(concat!(env!("OUT_DIR"), "/youtube.rgba"));
 
 // A model can change in place without replacing its Slint handle.
@@ -430,7 +430,7 @@ impl State {
                     _ => None,
                 };
                 self.focus = self.focus.after_refresh(retained, self.apps.len(), true);
-                ui.set_message("Не удалось обновить список приложений".into());
+                ui.set_message("Không cập nhật được danh sách ứng dụng".into());
             }
         }
         ui.set_clock(self.android.caption("clockText").unwrap_or_default().into());
@@ -515,7 +515,7 @@ impl State {
         };
         if self.save().is_err() {
             self.hidden.restore(&mut self.apps, hidden_index);
-            ui.set_message("Не удалось скрыть приложение".into());
+            ui.set_message("Không ẩn được ứng dụng".into());
             return;
         }
         self.focus = if self.apps.is_empty() {
@@ -533,7 +533,7 @@ impl State {
         };
         if self.save().is_err() {
             self.hidden.hide(&mut self.apps, slot);
-            ui.set_message("Не удалось вернуть приложение".into());
+            ui.set_message("Không khôi phục được ứng dụng".into());
             return;
         }
         // Keep the same Dock selection while the list is open.
@@ -809,7 +809,7 @@ impl State {
                 self.origin = None;
                 ui.set_moving(false);
             } else {
-                ui.set_message("Не удалось сохранить порядок".into());
+                ui.set_message("Không lưu được thứ tự".into());
             }
             return;
         }
@@ -835,7 +835,7 @@ impl State {
                 })
                 .unwrap_or(false)
             {
-                ui.set_message("Не удалось открыть карточку".into());
+                ui.set_message("Không mở được thẻ".into());
             }
             return;
         }
@@ -858,7 +858,7 @@ impl State {
                     return;
                 }
                 self.refresh(ui);
-                ui.set_message("Не удалось запустить приложение".into());
+                ui.set_message("Không mở được ứng dụng".into());
             }
             Focus::Profile => {
                 self.loader.refresh_panel(ui);
@@ -987,7 +987,7 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     ui.on_release_wallpaper(release_wallpaper);
-    ui.set_wallpaper(i_slint_renderer_skia::static_rgba(WALLPAPER, 1920, 1080));
+    ui.set_wallpaper(i_slint_renderer_skia::static_rgba(WALLPAPER, 480, 270));
     use i_slint_renderer_skia::static_mask;
     ui.set_masks(ModelRc::new(VecModel::from(vec![
         static_mask(
@@ -1189,7 +1189,7 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
                             })
                             .unwrap_or(false);
                         if !ok {
-                            ui.set_message("Действие недоступно на этом устройстве".into());
+                            ui.set_message("Thao tác không khả dụng trên thiết bị này".into());
                         }
                         if row.action == "toggle:photo" {
                             s.android.avatar(&ui);
@@ -1249,7 +1249,7 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
             }
             ui.set_launching(false);
             state.refresh(&ui);
-            ui.set_message("Не удалось запустить приложение".into());
+            ui.set_message("Không mở được ứng dụng".into());
         }
     });
     ui.on_activate({
