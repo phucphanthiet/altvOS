@@ -13,5 +13,5 @@ tự update, Accessibility menu nguồn, Top Shelf/Watch Next, onboarding +
 ảnh nhúng lớn, avatar danh bạ. Quyền INTERNET / cài APK / danh bạ /
 TV listings đã bỏ; quyền phục vụ Control Center được giữ.
 
-Build: GitHub Actions workflow `build.yml`, debug, chỉ armeabi-v7a.
+Build: GitHub Actions workflow `android.yml`, debug; lấy bản armeabi-v7a cho Sony.
 Cài song song launcher hiện tại; không gỡ/disable launcher gốc của Sony.
