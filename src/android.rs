@@ -753,7 +753,6 @@ impl State {
                     .z()
                 })
                 .ok();
-            ui.set_offer_listings(permission_needed == Some(true));
             ui.set_pending(query && permission_needed == Some(false));
             if !pkg.is_empty() {
                 ui.set_brand(if pkg == settings::PACKAGE {
@@ -1045,6 +1044,55 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
+    ui.on_poll_screen_saver({
+        let weak = ui.as_weak();
+        let state = state.clone();
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                let status = state
+                    .borrow()
+                    .android
+                    .call(|env, activity| {
+                        env.call_method(activity, "screenSaverState", "()I", &[])?.i()
+                    })
+                    .unwrap_or(0);
+                let active = status & 1 != 0;
+                let was_active = ui.get_screen_saver();
+                if active != was_active {
+                    if active {
+                        state.borrow_mut().settings.reset();
+                        ui.set_quick(-1);
+                        ui.set_panel(-1);
+                        ui.set_settings_title("".into());
+                        ui.set_settings_rows(ModelRc::default());
+                    }
+                    let _ = state.borrow().android.call(|env, activity| {
+                        env.call_method(
+                            activity,
+                            "setScreenSaver",
+                            "(Z)V",
+                            &[JValue::Bool(active as u8)],
+                        )?
+                        .v()
+                    });
+                    ui.set_screen_saver(active);
+                    ui.set_saver_minute(0);
+                    state.borrow().android.preferences(&ui);
+                    ui.set_check_wall(true);
+                    if !active {
+                        ui.set_message("".into());
+                        state.borrow_mut().sync_focus_inner(&ui, true);
+                    }
+                    ui.window().request_redraw();
+                } else if active {
+                    let minute = (status >> 1).max(0);
+                    if ui.get_saver_minute() != minute {
+                        ui.set_saver_minute(minute);
+                    }
+                }
+            }
+        }
+    });
     ui.set_columns(COLUMNS as i32);
     *ui_for_resume.borrow_mut() = ui.as_weak();
 
@@ -1066,17 +1114,6 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_message("".into());
                 if ui.get_panel() >= 0 {
                     ui.set_panel(crate::grid::panel_move(ui.get_panel(), dx, dy));
-                    return;
-                }
-                if dy < 0
-                    && ui.get_offer_listings()
-                    && matches!(state.focus, Focus::App(_))
-                    && state.origin.is_none()
-                {
-                    ui.set_offer_listings(false);
-                    let _ = state.android.call(|env, activity| {
-                        env.call_method(activity, "enableShelf", "()V", &[])?.v()
-                    });
                     return;
                 }
                 let start = state.focus;
@@ -1329,21 +1366,6 @@ fn run(app: AndroidApp) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    ui.on_open_profile({
-        let ui = ui.as_weak();
-        move || {
-            if let Some(ui) = ui.upgrade() {
-                let mut state = state.borrow_mut();
-                if state.origin.is_some() {
-                    return;
-                }
-                state.focus = Focus::Profile;
-                state.sync_focus(&ui);
-                state.activate(&ui);
-            }
-        }
-    });
-
     ui.run()?;
     Ok(())
 }

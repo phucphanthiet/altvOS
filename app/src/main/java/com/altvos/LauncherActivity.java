@@ -18,6 +18,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.provider.Settings;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,6 +39,10 @@ public final class LauncherActivity extends NativeActivity {
         return walls.changed.getAndSet(false) ? 2 : walls.needsFrame() ? 1 : 0;
     }
     private DeviceSettings deviceSettings;
+    private volatile long lastInteraction;
+    private volatile long saverStarted;
+    private volatile long lastSaverAdvance;
+    private volatile boolean saverEnabled;
 
     DeviceSettings settings() {
         if (deviceSettings == null) deviceSettings = new DeviceSettings(this);
@@ -192,6 +199,7 @@ public final class LauncherActivity extends NativeActivity {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         walls = new Wallpapers(this);
         super.onCreate(state);
+        lastInteraction = android.os.SystemClock.elapsedRealtime();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_DREAMING_STARTED);
         registerReceiver(sleepReceiver, filter);
@@ -203,7 +211,50 @@ public final class LauncherActivity extends NativeActivity {
     }
 
     public String dateText() {
-        return new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("vi", "VN")).format(new Date());
+        Date now = new Date();
+        SimpleDateFormat format = new SimpleDateFormat("EEEE, dd/MM/yyyy", new Locale("vi", "VN"));
+        format.setTimeZone(TimeZone.getTimeZone("GMT+07:00"));
+        String date = format.format(now);
+        java.util.Calendar calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone("GMT+07:00"));
+        calendar.setTime(now);
+        return date + " * " + LunarCalendar.display(
+                calendar.get(java.util.Calendar.DAY_OF_MONTH),
+                calendar.get(java.util.Calendar.MONTH) + 1,
+                calendar.get(java.util.Calendar.YEAR));
+    }
+
+    public int screenSaverState() {
+        int timeout = getPreferences(MODE_PRIVATE).getInt("screensaverTimeout", 10);
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean active = timeout > 0 && now - lastInteraction >= timeout * 60_000L;
+        if (active && saverEnabled && now - lastSaverAdvance >= 240_000L) {
+            lastSaverAdvance = now;
+            walls.advanceScreensaver();
+        }
+        return active ? 1 | ((int) (Math.max(0, now - saverStarted) / 60_000L) << 1) : 0;
+    }
+
+    public void setScreenSaver(boolean enabled) {
+        if (saverEnabled == enabled) return;
+        saverEnabled = enabled;
+        long now = android.os.SystemClock.elapsedRealtime();
+        saverStarted = now;
+        lastSaverAdvance = now;
+        walls.setScreensaver(enabled);
+    }
+
+    @Override public void onUserInteraction() {
+        markInteraction();
+        super.onUserInteraction();
+    }
+
+    private void markInteraction() {
+        lastInteraction = android.os.SystemClock.elapsedRealtime();
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        markInteraction();
+        return super.dispatchGenericMotionEvent(event);
     }
 
     public String connection() {

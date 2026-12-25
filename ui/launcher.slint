@@ -106,6 +106,9 @@ export component Launcher inherits Window {
     in property <bool> profile-focused;
     in property <string> clock;
     in property <string> today;
+    in-out property <bool> show-calendar:true;
+    in-out property <bool> screen-saver:false;
+    in-out property <int> saver-minute;
     in property <image> avatar;
     in property <bool> parental;
     // Wait until Android can show the first frame. Cold shader compilation
@@ -125,6 +128,8 @@ export component Launcher inherits Window {
     in property <bool> active: true;
     callback tick();
     Timer { running:root.active; interval:5000ms; triggered()=>{root.tick();} }
+    callback poll-screen-saver();
+    Timer { running:root.active; interval:1000ms; triggered()=>{root.poll-screen-saver();} }
     in property <string> message;
     in property <int> columns: 6;
     in property <int> hero;
@@ -163,7 +168,6 @@ export component Launcher inherits Window {
     }
     in property <color> brand: #446678;
     in-out property <bool> pending;
-    in property <bool> offer-listings;
     in property <[Story]> stories;
     in property <int> continues;
     in property <color> retained-left: #191919;
@@ -240,7 +244,7 @@ export component Launcher inherits Window {
     animate clock-focus {duration:155ms;easing:ease-out;}
     out property <float> clock-height: 0.49 + 0.05*clock-focus;
     out property <float> clock-width: enable-clock ? max(clock-height*2.62,measure.preferred-width/100px*clock-height + clock-height*1.56) : clock-height;
-    measure := Text { visible:false;text:root.clock;font-size:43px;font-weight:500; }
+    measure := Text { visible:false;text:root.clock;font-size:54px;font-weight:500; }
     out property <image> overlay-poster: show-cards && shelf-visible && stories.length>1 && continues!=1 ? stories[1].image : root.masks[4];
     out property <bool> has-poster: show-cards && shelf-visible && stories.length>1 && continues!=1 && stories[1].image.width>0;
     // Positions in the 5.6 x 6.4 top-right crop, shared by Slint and the GPU.
@@ -385,7 +389,6 @@ export component Launcher inherits Window {
         triggered => { root.launching = false; }
     }
     callback open-app(int);
-    callback open-profile();
 
     preferred-width: 1280px;
     preferred-height: 720px;
@@ -443,6 +446,7 @@ export component Launcher inherits Window {
                 }
                 return accept;
             }
+            if root.screen-saver { root.poll-screen-saver(); return accept; }
             if root.launching {
                 if !root.submitted && (event.text == Key.Back || event.text == Key.Escape) {
                     if root.opening-menu { root.setting(-1, 0); }
@@ -602,14 +606,6 @@ export component Launcher inherits Window {
         width:root.width;
         color:white;font-size:root.unit*0.60;
         horizontal-alignment:center;
-    }
-    if root.offer-listings && root.shelf-visible && !root.profile-focused && !root.moving && !root.modal && root.panel<0: Text {
-        text:"Bấm lên để bật gợi ý";
-        horizontal-alignment:center;
-        width:root.width;
-        y:root.unit*5.87;
-        font-size:root.unit*0.31;
-        color:white;
     }
     if root.youtube && !root.playing && !root.show-cards && root.stories.length>0 && root.shelf-visible && !root.modal && !root.moving && !root.profile-focused: Rectangle {
         width:hint.preferred-width + root.unit*0.85; height:root.unit*0.54;
@@ -810,15 +806,58 @@ export component Launcher inherits Window {
             width:parent.width - parent.height*1.14;height:parent.height;
             text:root.enable-clock ? root.clock : "";
             horizontal-alignment:center; vertical-alignment:center;
-            font-size:parent.height*0.43;font-weight:500;
+            font-size:root.unit*root.clock-height*0.54;font-weight:500;
             color:root.profile-focused ? #202425 : #ffffffd9;
         }
-        Avatar {
-            photo:root.avatar;
-            height:parent.height*0.84;width:self.height;
-            x:parent.width - self.width - parent.height*0.08;y:parent.height*0.08;
+        TouchArea {
+            clicked => { root.show-calendar=!root.show-calendar; }
+            pointer-event(event) => {
+                if root.screen-saver { root.poll-screen-saver(); }
+            }
         }
-        TouchArea { clicked => { root.open-profile(); } }
+    }
+    if !root.expanded && root.focused-row==0 && root.opened==0 && root.show-calendar: Rectangle {
+        x:root.width - self.width - root.unit*0.42;
+        y:root.unit*(0.445+root.clock-height+0.045);
+        width:root.unit*6.9;height:root.unit*0.36;
+        background:#101318b8;border-radius:self.height/2;
+        Text {
+            text:root.today;x:root.unit*0.16;y:0px;
+            width:parent.width - root.unit*0.32;height:parent.height;
+            horizontal-alignment:center;vertical-alignment:center;
+            font-size:root.unit*0.25;font-weight:600;color:#fffffff2;
+            overflow:elide;
+        }
+        TouchArea { clicked=>{root.show-calendar=!root.show-calendar;} }
+    }
+    if root.screen-saver: Rectangle {
+        background:#0009;
+        x:0px;y:0px;width:root.width;height:root.height;
+        saver := Rectangle {
+            property <int> position:mod(root.saver-minute,5);
+            width:root.unit*7.0;height:root.unit*1.23;
+            x:(root.width - self.width)/2 + (position - 2)*root.unit*0.52;
+            y:(root.height - self.height)/2 + (position - 2)*root.unit*0.24;
+            background:#101318b8;border-radius:root.unit*0.14;
+            animate x,y {duration:700ms;easing:ease-in-out;}
+            Text {
+                text:root.clock;x:0px;y:root.unit*0.08;
+                width:parent.width;height:root.unit*0.62;
+                horizontal-alignment:center;vertical-alignment:center;
+                font-size:root.unit*0.55;font-weight:500;color:#fffffff2;
+            }
+            Text {
+                text:root.today;x:root.unit*0.10;y:root.unit*0.75;
+                width:parent.width - root.unit*0.20;height:root.unit*0.36;
+                horizontal-alignment:center;vertical-alignment:center;
+                font-size:root.unit*0.25;font-weight:600;color:#ffffffed;
+                overflow:elide;
+            }
+        }
+        TouchArea {
+            clicked => { root.poll-screen-saver(); }
+            pointer-event(event) => { root.poll-screen-saver(); }
+        }
     }
     }
     // Include the first lens pass in the opening frame, before the next timer tick.

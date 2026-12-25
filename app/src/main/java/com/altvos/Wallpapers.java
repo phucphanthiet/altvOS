@@ -21,6 +21,7 @@ final class Wallpapers {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private int generation = 1, revision, width;
     private boolean loading, importing, advance, closed;
+    private boolean screensaver;
     private volatile boolean paused = true;
     private long retry;
     private Bitmap ready, softReady;
@@ -33,6 +34,18 @@ final class Wallpapers {
     }
 
     boolean enabled() { return prefs.getBoolean("wall", false); }
+    synchronized boolean screensaver() { return screensaver; }
+    synchronized void setScreensaver(boolean value) {
+        if (screensaver == value) return;
+        screensaver = value;
+        invalidate(false);
+    }
+
+    synchronized void advanceScreensaver() {
+        if (!screensaver || value("count") < 2) return;
+        invalidate(true);
+        changed.set(true);
+    }
     // Lite build: local photos only, static (no Wallhaven, no rotation).
     boolean local() { return true; }
     int value(String key) { return prefs.getInt(key, 0); }
@@ -186,7 +199,7 @@ final class Wallpapers {
         String path = null;
         try {
             if (value("count") <= 0) throw new IOException("No local wallpaper");
-            index = Math.floorMod(index, value("count"));
+            index = Math.floorMod(index + (next && screensaver ? 1 : 0), value("count"));
             image = decode(Uri.fromFile(photo(value("bank"), index)), w);
         } catch (Exception | OutOfMemoryError error) {
             android.util.Log.w("altvOS", "Wallpaper load failed", error);
@@ -241,12 +254,13 @@ final class Wallpapers {
 
     synchronized boolean needsFrame() {
         long now = System.currentTimeMillis();
-        return enabled() && !paused && !loading && (ready != null || now >= retry && (advance || due(now)));
+        return (enabled() || screensaver) && !paused && !loading
+                && (ready != null || now >= retry && (advance || due(now)));
     }
 
     // Only the renderer touches GL. The worker publishes at most one decoded frame.
     synchronized int frame(int current, int w, int h, int art, int soft) {
-        if (closed || paused || !enabled()) return 0;
+        if (closed || paused || !(enabled() || screensaver)) return 0;
         int target = WallpaperPolicy.width(w, h);
         if (width != target) {
             width = target;

@@ -59,7 +59,8 @@ final class DeviceSettings {
         for (int i = 0; i < FLAGS.length; i++) {
             if (prefs.getBoolean(FLAGS[i], true)) bits |= 1 << i;
         }
-        return bits | (host.walls.enabled() ? 32 : 0) | (host.walls.value("dim") << 6);
+        return bits | (host.walls.enabled() || host.walls.screensaver() ? 32 : 0)
+                | (host.walls.value("dim") << 6);
     }
 
     private static String on(boolean value) { return value ? "Bật" : "Tắt"; }
@@ -239,6 +240,7 @@ final class DeviceSettings {
                 page("Hình ảnh và âm thanh", "media");
                 page("Giao diện", "look");
                 page("Hình nền", "wall");
+                page("Màn hình chờ an toàn", "screensaver");
                 page("Màn hình chờ và ngủ", "sleep");
                 page("Thông báo", "notifications");
                 page("Remote và thiết bị", "remotes");
@@ -307,6 +309,13 @@ final class DeviceSettings {
                 break;
             case "sleep": sleepRows(); break;
             case "interval": intervalRows(); break;
+            case "screensaver":
+                int selectedTimeout = prefs.getInt("screensaverTimeout", 10);
+                for (int minutes : new int[]{5, 10, 15, 30, 0}) {
+                    String label = minutes == 0 ? "Tắt" : minutes + " phút";
+                    add(label, selectedTimeout == minutes ? "✓" : "", "saver:" + minutes);
+                }
+                break;
             case "notifications":
                 system("Thông báo Android", "android.settings.NOTIFICATION_SETTINGS");
                 info("Thông báo altvOS Lite", on(host.getSystemService(NotificationManager.class).areNotificationsEnabled()));
@@ -351,7 +360,7 @@ final class DeviceSettings {
                 info("Khởi động lại và đặt lại", "Trong menu Android");
                 break;
         }
-        if (!page.equals("root") && !page.equals("interval"))
+        if (!page.equals("root") && !page.equals("interval") && !page.equals("screensaver"))
             system("Tất cả cài đặt Android", Settings.ACTION_SETTINGS);
     }
 
@@ -376,6 +385,11 @@ final class DeviceSettings {
                         direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
             } else if (action.startsWith("timeout:")) {
                 return changeTimeout(action);
+            } else if (action.startsWith("saver:")) {
+                int minutes = Integer.parseInt(action.substring(6));
+                if (minutes != 0 && minutes != 5 && minutes != 10 && minutes != 15 && minutes != 30)
+                    return false;
+                prefs.edit().putInt("screensaverTimeout", minutes).apply();
             } else {
                 host.startActivity(intent(action));
             }

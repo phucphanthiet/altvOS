@@ -13,6 +13,12 @@ pub(super) struct Settings {
     stack: Vec<Page>,
 }
 
+impl Settings {
+    pub(super) fn reset(&mut self) {
+        self.stack.clear();
+    }
+}
+
 impl Android {
     fn settings_rows(&self, page: &str) -> JniResult<Vec<SettingRow>> {
         self.call(|env, activity| {
@@ -129,7 +135,9 @@ impl State {
                 }
                 ui.set_settings_title(page.title.as_str().into());
                 ui.set_section(page.id.as_str().into());
-                let selected = if selected < 0 && page.id == "interval" {
+                let selected = if selected < 0
+                    && (page.id == "interval" || page.id == "screensaver")
+                {
                     rows.iter().position(|row| row.value == "✓").unwrap_or(0) as i32
                 } else {
                     selected
@@ -207,6 +215,7 @@ impl State {
             } else if row.action.starts_with("toggle:")
                 || row.action.starts_with("wall:")
                 || row.action.starts_with("timeout:")
+                || row.action.starts_with("saver:")
                 || (row.action == "volume" && direction != 0)
             {
                 self.android.preferences(ui);
